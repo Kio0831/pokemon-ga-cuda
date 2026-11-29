@@ -3,3 +3,4 @@
 
 data/raw/pvpoke/** -text
 data/processed/*.csv text eol=lf
+data/processed_large/*.csv text eol=lf

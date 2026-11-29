@@ -1,4 +1,4 @@
-"""Generate the small Great League catalog from the local PvPoke snapshot."""
+"""Generate the Great League catalogs from the local PvPoke snapshot."""
 
 import argparse
 import csv
@@ -27,6 +27,98 @@ PILOT = {
     "whiscash": [("MUD_SHOT", "MUD_BOMB", "BLIZZARD"), ("WATER_GUN", "SCALD")],
     "trevenant": [("SHADOW_CLAW", "SEED_BOMB", "SHADOW_BALL"), ("SUCKER_PUNCH", "FOUL_PLAY")],
 }
+
+
+LARGE_SPECIES = 400
+LARGE_LINEUPS = (
+    ("lanturn", "skarmory", "trevenant"),
+    ("azumarill", "umbreon", "medicham"),
+    ("altaria", "whiscash", "lickitung"),
+    ("pelipper", "diggersby", "clodsire"),
+    ("noctowl", "bastiodon", "sableye"),
+    ("toxapex", "mandibuzz", "vigoroth"),
+    ("froslass", "gligar", "steelix"),
+    ("poliwrath", "stunfisk", "jumpluff"),
+)
+LARGE_IVS = (
+    (10, 15, 15), (11, 15, 15), (12, 15, 15), (13, 15, 15),
+    (14, 15, 15), (15, 15, 15), (15, 10, 15), (15, 15, 10),
+)
+EXCLUDED_TAGS = {"legendary", "mythical", "ultrabeast", "untradeable", "shadow", "mega"}
+
+
+def base_stats(species):
+    return tuple(species["baseStats"][field] for field in ("atk", "def", "hp"))
+
+
+def regular_moves(species, category):
+    restricted = set(species.get("eliteMoves", ())) | set(species.get("legacyMoves", ()))
+    return tuple(move for move in dict.fromkeys(species[category]) if move not in restricted)
+
+
+def highest_eligible_level(stats, ivs, cpms, minimum=2):
+    for level_x2 in range(MAX_LEVEL_X2, minimum - 1, -1):
+        if combat_power(stats, ivs, cpms[level_x2 - 2]) <= CP_LIMIT:
+            return level_x2
+    return None
+
+
+def small_catalog(species_by_key, cpms):
+    catalog = {}
+    for key, loadouts in PILOT.items():
+        species = species_by_key[key]
+        level, *reference_ivs = species["defaultIVs"]["cp1500"]
+        perfect_ivs = (15, 15, 15)
+        perfect_level = highest_eligible_level(base_stats(species), perfect_ivs, cpms)
+        builds = ((reference_ivs, int(level * 2)), (perfect_ivs, perfect_level))
+        catalog[key] = [(ivs, level, attacks) for (ivs, level), attacks in zip(builds, loadouts, strict=True)]
+    return catalog
+
+
+def large_catalog(species_by_key, cpms):
+    preferred = tuple(key for lineup in LARGE_LINEUPS for key in lineup)
+    ordered = sorted(species_by_key, key=lambda key: (species_by_key[key]["dex"], key))
+    catalog, used_dex = {}, set()
+    for key in dict.fromkeys((*preferred, *ordered)):
+        species = species_by_key[key]
+        dex = species["dex"]
+        if (not key.isalnum() or dex in used_dex or not species.get("released") or
+                "cp1500" not in species.get("defaultIVs", {}) or
+                EXCLUDED_TAGS.intersection(species.get("tags", ()))):
+            continue
+        fast = regular_moves(species, "fastMoves")
+        charged = regular_moves(species, "chargedMoves")
+        if not fast or not charged:
+            continue
+        stats = base_stats(species)
+        if combat_power(stats, (15, 15, 15), cpms[38]) > CP_LIMIT:
+            continue
+
+        catalog[key] = []
+        for index, ivs in enumerate(LARGE_IVS):
+            level = highest_eligible_level(stats, ivs, cpms, minimum=40)
+            first_charged = (index // len(fast)) % len(charged)
+            equipped = [fast[index % len(fast)], charged[first_charged]]
+            if len(charged) > 1:
+                equipped.append(charged[(first_charged + 1) % len(charged)])
+            if index == 0 and key in PILOT:
+                equipped = PILOT[key][0]
+            catalog[key].append((ivs, level, equipped))
+        used_dex.add(dex)
+        if len(catalog) == LARGE_SPECIES:
+            break
+
+    if len(catalog) != LARGE_SPECIES or not set(preferred).issubset(catalog):
+        raise ValueError("El catálogo no permite fijar las 400 especies y sus rivales")
+    return catalog
+
+
+def rival_scenarios(first_build):
+    for lineup in LARGE_LINEUPS:
+        lead, switch, closer = (first_build[name] for name in lineup)
+        for order in ((lead, switch, closer), (closer, switch, lead)):
+            for shields in ((0, 0, 0), (1, 0, 0), (1, 1, 0)):
+                yield (*order, *shields)
 
 
 def read_snapshot():
@@ -78,13 +170,12 @@ def validate_build(species, ivs, level_x2, cp, attacks):
         raise ValueError(f"PC fuera de Liga Super: {cp}")
 
     fast, *charged = attacks
-    restricted = set(species.get("eliteMoves", []))
-    if fast not in species["fastMoves"] or fast in restricted:
+    if fast not in regular_moves(species, "fastMoves"):
         raise ValueError(f"Ataque rápido ilegal para {species['speciesId']}: {fast}")
     if len(charged) > 2 or len(set(charged)) != len(charged):
         raise ValueError("Se admiten hasta dos ataques cargados distintos")
     for move in charged:
-        if move not in species["chargedMoves"] or move in restricted:
+        if move not in regular_moves(species, "chargedMoves"):
             raise ValueError(f"Ataque cargado ilegal para {species['speciesId']}: {move}")
 
 
@@ -95,7 +186,7 @@ def write_table(directory, filename, header, rows):
         writer.writerows(rows)
 
 
-def preprocess(output):
+def preprocess(output, instance="small"):
     pokemon, moves, cpms, damage_source = read_snapshot()
     species_by_key = {row["speciesId"]: row for row in pokemon}
     moves_by_key = {row["moveId"]: row for row in moves}
@@ -103,30 +194,22 @@ def preprocess(output):
     species_rows, learnsets, builds = [], [], []
     used_moves = set()
 
-    for key, loadouts in PILOT.items():
+    catalog = large_catalog(species_by_key, cpms) if instance == "large" else small_catalog(species_by_key, cpms)
+    first_build = {}
+    for key, configurations in catalog.items():
         species = species_by_key[key]
         if not species["released"]:
             raise ValueError(f"La especie {key} aún no está disponible en GO")
         dex = species["dex"]
-        stats = tuple(species["baseStats"][field] for field in ("atk", "def", "hp"))
+        stats = base_stats(species)
         types = [TYPE_TO_ID[name] for name in species["types"] if name != "none"]
         species_rows.append((dex, *stats, types[0], types[1] if len(types) == 2 else -1))
-        restricted = set(species.get("eliteMoves", []))
-        for move in species["fastMoves"] + species["chargedMoves"]:
-            if move in restricted:
-                continue
+        for move in regular_moves(species, "fastMoves") + regular_moves(species, "chargedMoves"):
             learnsets.append((dex, move_ids[move]))
             used_moves.add(move)
 
-        level, *reference_ivs = species["defaultIVs"]["cp1500"]
-        perfect_ivs = (15, 15, 15)
-        perfect_level_x2 = max(
-            step
-            for step in range(2, MAX_LEVEL_X2 + 1)
-            if combat_power(stats, perfect_ivs, cpms[step - 2]) <= CP_LIMIT
-        )
-        configurations = ((reference_ivs, int(level * 2)), (perfect_ivs, perfect_level_x2))
-        for (ivs, level_x2), attacks in zip(configurations, loadouts, strict=True):
+        first_build[key] = len(builds)
+        for ivs, level_x2, attacks in configurations:
             cp = combat_power(stats, ivs, cpms[level_x2 - 2])
             validate_build(species, ivs, level_x2, cp, attacks)
             equipped = [move_ids[move] for move in attacks]
@@ -156,10 +239,16 @@ def preprocess(output):
     )
     write_table(output, "type_effectiveness.csv", "attack_type,defense_type,exponent",
                 type_effectiveness(damage_source))
+    if instance == "large":
+        write_table(output, "scenarios.csv", "lead_build,switch_build,closer_build,lead_shields,switch_shields,closer_shields",
+                    rival_scenarios(first_build))
     print(f"{len(species_rows)} especies, {len(builds)} builds y {len(move_rows)} movimientos en {output}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "data" / "processed")
-    preprocess(parser.parse_args().output)
+    parser.add_argument("--instance", choices=("small", "large"), default="small")
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    filename = "processed_large" if args.instance == "large" else "processed"
+    preprocess(args.output or ROOT / "data" / filename, args.instance)

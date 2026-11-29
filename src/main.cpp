@@ -145,8 +145,10 @@ int main(int argc, char* argv[]) {
         const auto data = pogo::Dataset::load(directory);
         std::cout << data.species().size() << " especies, " << data.builds().size()
                   << " builds legales y " << data.moves().size() << " movimientos\n";
+        std::cout << "Equipos legales ordenados: " << data.ordered_team_count() << '\n';
         if (exhaustive || takes_budget) {
-            const pogo::Evaluator evaluator(data, pogo::small_scenarios(data));
+            const pogo::Evaluator evaluator(data, pogo::evaluation_scenarios(data));
+            std::cout << "Escenarios por equipo: " << evaluator.scenarios().size() << '\n';
             if (exhaustive) {
                 show_result("Enumeracion exhaustiva", pogo::exhaustive(data, evaluator));
             } else if (ga) {

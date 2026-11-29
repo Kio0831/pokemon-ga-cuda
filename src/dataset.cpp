@@ -143,7 +143,43 @@ Dataset Dataset::load(const std::filesystem::path& directory) {
     if (data.builds_by_species_.size() < Team{}.size()) {
         throw std::runtime_error("El catalogo requiere tres especies con builds legales");
     }
+    const auto scenarios_file = directory / "scenarios.csv";
+    if (std::filesystem::exists(scenarios_file)) {
+        std::set<std::array<int, 6>> seen;
+        read_csv<6>(scenarios_file, "lead_build,switch_build,closer_build,lead_shields,switch_shields,closer_shields",
+            [&](const auto& row) {
+                const auto [lead, change, closer, s0, s1, s2] = row;
+                std::set<int> species;
+                for (const int id : {lead, change, closer}) {
+                    const auto build = data.builds_.find(id);
+                    if (build == data.builds_.end() || !species.insert(build->second.species_id).second) {
+                        throw std::runtime_error("Rival con build desconocida o especie repetida");
+                    }
+                }
+                if (s0 < 0 || s0 > 2 || s1 < 0 || s1 > 2 || s2 < 0 || s2 > 2 ||
+                    s0 + s1 + s2 > 2 || !seen.insert(row).second) {
+                    throw std::runtime_error("Escudos invalidos o escenario repetido");
+                }
+                data.rival_scenarios_.push_back({{lead, change, closer}, {s0, s1, s2}});
+            });
+        if (data.rival_scenarios_.empty()) {
+            throw std::runtime_error("El archivo de escenarios esta vacio");
+        }
+    }
     return data;
+}
+
+std::uint64_t Dataset::ordered_team_count() const {
+    std::uint64_t singles = 0;
+    std::uint64_t pairs = 0;
+    std::uint64_t triples = 0;
+    for (const auto& entry : builds_by_species_) {
+        const auto count = static_cast<std::uint64_t>(entry.second.size());
+        triples += pairs * count;
+        pairs += singles * count;
+        singles += count;
+    }
+    return 6 * triples;
 }
 
 bool Dataset::is_legal_build(const Build& build) const {

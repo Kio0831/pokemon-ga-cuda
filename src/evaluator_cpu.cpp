@@ -118,6 +118,22 @@ std::vector<Scenario> small_scenarios(const Dataset& data) {
     return scenarios;
 }
 
+std::vector<Scenario> evaluation_scenarios(const Dataset& data) {
+    if (data.rival_scenarios().empty()) {
+        return small_scenarios(data);
+    }
+    std::vector<Scenario> scenarios;
+    for (const auto& source : data.rival_scenarios()) {
+        Team rival{};
+        for (std::size_t pos = 0; pos < rival.size(); ++pos) {
+            const auto& build = data.builds().at(source.builds[pos]);
+            rival[pos] = {build.species_id, build.id, static_cast<Role>(pos)};
+        }
+        scenarios.push_back({rival, source.shields});
+    }
+    return scenarios;
+}
+
 double Fitness::average() const {
     const int trials = wins + ties + losses;
     if (trials == 0) {
@@ -144,17 +160,34 @@ Evaluator::Evaluator(const Dataset& data, std::vector<Scenario> scenarios)
         index_.emplace(id, fighters.size());
         fighters.push_back(make_fighter(data_, build));
     }
+    std::vector<const Fighter*> rivals;
+    for (const auto& scenario : scenarios_) {
+        for (const auto& gene : scenario.rival) {
+            if (rival_index_.emplace(gene.build_id, rivals.size()).second) {
+                rivals.push_back(&fighters[index_.at(gene.build_id)]);
+            }
+        }
+    }
+    duels_.reserve(fighters.size() * rivals.size());
     for (const auto& candidate : fighters) {
-        for (const auto& rival : fighters) {
-            duels_.push_back({simulate(data_, candidate, rival, 0),
-                              simulate(data_, candidate, rival, 1),
-                              simulate(data_, candidate, rival, 2)});
+        for (const auto* rival : rivals) {
+            duels_.push_back({simulate(data_, candidate, *rival, 0),
+                              simulate(data_, candidate, *rival, 1),
+                              simulate(data_, candidate, *rival, 2)});
         }
     }
 }
 
 Outcome Evaluator::duel(int candidate, int rival, int shields) const {
-    return duels_.at(index_.at(candidate) * index_.size() + index_.at(rival)).at(shields);
+    if (shields < 0 || shields > 2) {
+        throw std::out_of_range("Cantidad de escudos fuera de rango");
+    }
+    const auto cached = rival_index_.find(rival);
+    if (cached != rival_index_.end()) {
+        return duels_.at(index_.at(candidate) * rival_index_.size() + cached->second).at(shields);
+    }
+    return simulate(data_, make_fighter(data_, data_.builds().at(candidate)),
+                    make_fighter(data_, data_.builds().at(rival)), shields);
 }
 
 Fitness Evaluator::evaluate(const Team& team) const {

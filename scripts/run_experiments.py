@@ -106,7 +106,7 @@ def summary_row(method, population, runs, optimum):
     return {
         "method": method, "population": population, "runs": len(runs),
         "fitness_median": statistics.median(fitness), "fitness_best": max(fitness),
-        "fitness_worst": min(fitness), "optimum_rate": sum(x == optimum for x in fitness) / len(fitness),
+        "fitness_worst": min(fitness), "optimum_rate": sum(x == optimum for x in fitness) / len(fitness) if optimum is not None else "",
         "evaluations_per_run": runs[0]["evaluations"],
         "total_ms_median": statistics.median(row["total_ms"] for row in runs),
         "speedup_median": statistics.median(speedup) if speedup else "",
@@ -123,8 +123,13 @@ def run(args):
         )
         if ctest.returncode != 0 or re.search(r"cuda_cpu_equivalence\s+\.+\s+Passed", ctest.stdout) is None:
             raise RuntimeError(f"La prueba CUDA debe pasar en esta máquina antes de medir.\n{ctest.stdout}\n{ctest.stderr}")
-    optimum_rows, _ = read_results(invoke(cpu, "--exhaustive", data))
-    optimum = optimum_rows[0]["fitness"]
+    large = (data / "scenarios.csv").is_file()
+    optimum = None
+    exhaustive_evaluations = None
+    if not large:
+        optimum_rows, _ = read_results(invoke(cpu, "--exhaustive", data))
+        optimum = optimum_rows[0]["fitness"]
+        exhaustive_evaluations = optimum_rows[0]["evaluations"]
 
     all_runs, all_history = [], []
     for seed in range(args.seed_start, args.seed_start + args.runs):
@@ -182,7 +187,8 @@ def run(args):
     csv_table(output, "summary.csv", list(summaries[0]), summaries)
     csv_table(output, "comparison.csv", list(comparisons[0]), comparisons)
     meta = {
-        "date": date.today().isoformat(), "instance": "small", "exhaustive_evaluations": optimum_rows[0]["evaluations"],
+        "date": date.today().isoformat(), "instance": "large" if large else "small",
+        "exhaustive_evaluations": exhaustive_evaluations,
         "optimum_fitness": optimum, "gpu_evaluated": gpu is not None,
         "parameters": {key: value for key, value in vars(args).items() if not isinstance(value, Path)},
         "data_sha256": {path.name: sha256(path) for path in sorted(data.glob("*.csv"))},

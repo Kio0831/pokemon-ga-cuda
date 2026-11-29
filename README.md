@@ -130,3 +130,20 @@ La instancia de ocho especies comprueba el protocolo. Como permite alcanzar fitn
 Las 210 corridas del piloto alcanzaron el óptimo de 1.0. En cada tamaño de población hubo 30 empates del AG con voraz + 1-swap y ninguna mejora estricta. Por el criterio del protocolo, el piloto no respalda la hipótesis de superioridad del AG. El presupuesto y el tamaño pequeño permiten llegar al techo de esta instancia, así que el resultado no se generaliza a una instancia mayor.
 
 Los archivos del piloto se guardan en `results/cpu_pilot/`. `summary.csv` reúne los resultados por método, `comparison.csv` contiene las comparaciones apareadas, y `runs.csv` y `generations.csv` conservan la evidencia de cada corrida. El piloto registra tiempos CPU. Los tiempos CUDA y la aceleración siguen pendientes de una prueba de equivalencia ejecutada en una GPU compatible.
+
+## Instancia grande de la propuesta ICC390
+
+El catálogo grande se genera con la misma instantánea de PvPoke. Incluye 400 especies distintas con ocho builds por especie. El conteo se deriva de las builds por especie y da 32,522,649,600 equipos ordenados sin especies repetidas.
+
+```cmd
+.venv\Scripts\python.exe -B scripts\preprocess_go.py --instance large
+cmake --build build/cpu-evaluator --clean-first
+ctest --test-dir build/cpu-evaluator --output-on-failure
+build\cpu-evaluator\pokemon_ga.exe --ga 100 42 data\processed_large --population 20 --generations 5
+```
+
+La selección incluye primero a las 24 especies de los rivales fijos y completa el catálogo por número de Pokédex. Usa formas estándar publicadas con referencia de Liga Super en PvPoke, excluye formas especiales y movimientos marcados como exclusivos o retirados, y usa ocho perfiles de IV entre 10 y 15. Para cada perfil escoge el mayor medio nivel entre 20 y 50 que no supere 1,500 PC y varía los movimientos dentro del repertorio regular. Es un subconjunto fijo de Pokémon GO definido por estas reglas.
+
+El archivo `data/processed_large/scenarios.csv` fija ocho equipos rivales, dos órdenes por rival y tres perfiles de escudos, para un total de 48 escenarios. Cada build candidata precalcula duelos solo contra las 24 builds rivales que aparecen en esos escenarios. La instancia pequeña conserva sus 18 escenarios y sirve de referencia exhaustiva.
+
+Para aplicar el mismo protocolo experimental al catálogo grande, pasa `--data data\processed_large --output results\cpu_large` al guion de experimentos. En esa instancia el guion omite la enumeración exhaustiva y deja vacía la tasa de éxito respecto a un óptimo desconocido.

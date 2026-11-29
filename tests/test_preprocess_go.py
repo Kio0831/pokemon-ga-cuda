@@ -1,4 +1,5 @@
 import csv
+from collections import Counter
 import sys
 import tempfile
 import unittest
@@ -69,6 +70,37 @@ class GoPilotTests(unittest.TestCase):
                     if charged != -1:
                         self.assertIn((species_id, charged), pairs)
                         self.assertGreater(energies[charged][1], 0)
+
+
+    def test_large_catalog_membership_and_reproducibility(self):
+        pokemon, _, cpms, _ = read_snapshot()
+        species = {row["dex"]: row for row in pokemon if row["speciesId"].isalnum()}
+        expected = ROOT / "data" / "processed_large"
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "large"
+            with patch("socket.socket", side_effect=AssertionError("Se intentó usar la red")):
+                with redirect_stdout(StringIO()):
+                    preprocess(output, "large")
+            for path in output.iterdir():
+                self.assertEqual(path.read_bytes(), (expected / path.name).read_bytes())
+
+            builds = read_rows(output / "builds.csv")
+            by_species = Counter(row[1] for row in builds)
+            self.assertEqual(len(by_species), 400)
+            self.assertEqual(set(by_species.values()), {8})
+            self.assertEqual(len(set(row[1:] for row in builds)), 3200)
+            learnsets = set(read_rows(output / "learnsets.csv"))
+            for _, dex, atk, df, hp, level, cp, *moves in builds:
+                base = tuple(species[dex]["baseStats"][key] for key in ("atk", "def", "hp"))
+                self.assertEqual(combat_power(base, (atk, df, hp), cpms[level - 2]), cp)
+                self.assertTrue(10 <= cp <= 1500 and 40 <= level <= 100)
+                self.assertTrue(all(move == -1 or (dex, move) in learnsets for move in moves))
+            scenarios = read_rows(output / "scenarios.csv")
+            lineup_species = {row[0]: row[1] for row in builds}
+            self.assertEqual(len(set(scenarios)), 48)
+            for lead, switch, closer, *shields in scenarios:
+                self.assertEqual(len({lineup_species[role] for role in (lead, switch, closer)}), 3)
+                self.assertLessEqual(sum(shields), 2)
 
 
 if __name__ == "__main__":

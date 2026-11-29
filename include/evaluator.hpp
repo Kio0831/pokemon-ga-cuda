@@ -21,6 +21,7 @@ struct Fitness {
 };
 
 std::vector<Scenario> small_scenarios(const Dataset& data);
+std::vector<Scenario> evaluation_scenarios(const Dataset& data);
 
 class Evaluator {
 public:
@@ -33,6 +34,7 @@ private:
     const Dataset& data_;
     std::vector<Scenario> scenarios_;
     std::map<int, std::size_t> index_;
+    std::map<int, std::size_t> rival_index_;
     std::vector<std::array<Outcome, 3>> duels_;
 };
 
