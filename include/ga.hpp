@@ -24,6 +24,7 @@ struct GenerationStats {
     std::size_t evaluations;
     double best_fitness;
     double mean_fitness;
+    double elapsed_ms;
 };
 
 struct GaResult {

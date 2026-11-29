@@ -25,6 +25,7 @@ std::vector<Scenario> small_scenarios(const Dataset& data);
 class Evaluator {
 public:
     Evaluator(const Dataset& data, std::vector<Scenario> scenarios);
+    const std::vector<Scenario>& scenarios() const { return scenarios_; }
     Outcome duel(int candidate, int rival, int shields) const;
     Fitness evaluate(const Team& team) const;
 

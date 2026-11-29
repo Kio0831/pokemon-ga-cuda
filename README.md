@@ -92,3 +92,20 @@ El reemplazo es generacional. Los individuos élite se copian con su fitness pre
 | `--generations` | 100 |
 
 El presupuesto y la semilla son argumentos requeridos de `--ga`. Para una comparación a presupuesto idéntico, comprueba el contador final y usa un límite de generaciones suficiente para consumirlo.
+
+## Evaluación en CUDA
+
+El mismo algoritmo genético puede usar el evaluador CPU o CUDA. La CPU sigue generando, cruzando, mutando y reparando los equipos. Antes de la corrida se compactan los resultados de los duelos CPU en una tabla de enteros por build, escenario y posición. Esa tabla se copia a la GPU una vez. En cada lote se copian únicamente los IDs de build de los candidatos. Se usa un bloque por equipo, los hilos procesan escenarios independientes y una reducción dentro del bloque devuelve los conteos de victorias y empates.
+
+La compilación CPU no requiere CUDA. Para la versión GPU, abre una consola de desarrollo x64 con el toolkit de NVIDIA disponible. El ejemplo de arquitectura 75 corresponde a Turing. Selecciona la arquitectura de la GPU en la que harás la demostración.
+
+```cmd
+cmake -S . -B build/cuda -G Ninja -DPOKEMON_ENABLE_CUDA=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_CONFIGURATION=Release -DCMAKE_CUDA_ARCHITECTURES=75
+cmake --build build/cuda
+ctest --test-dir build/cuda --output-on-failure
+build\cuda\pokemon_ga.exe --ga-cuda 100 42 data\processed --population 20 --generations 5
+```
+
+La prueba `cuda_cpu_equivalence` exige igualdad exacta de victorias, empates y derrotas para los 2,688 equipos y verifica que el mejor equipo y su historial coincidan en una corrida genética. Si no hay un dispositivo CUDA, CTest señala esa prueba como omitida. La prueba `batch_table_cpu` comprueba por separado que el formato utilizado por el kernel equivale al evaluador de referencia para todos los equipos.
+
+La salida separa el tiempo de transferencia inicial, las transferencias de población y resultados, el tiempo de kernels, el tiempo acumulado del evaluador y el tiempo total del AG. El historial incluye el tiempo de cada generación. La construcción del evaluador CPU de referencia y su tabla de duelos precede al cronómetro del AG. En CUDA, ese cronómetro sí incluye compactar y transferir la tabla que usará la GPU.

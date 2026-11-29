@@ -2,12 +2,15 @@
 #include "team_sampling.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <random>
 #include <stdexcept>
 #include <utility>
 
 namespace pogo {
 namespace {
+
+using Clock = std::chrono::steady_clock;
 
 struct Individual {
     Team team;
@@ -74,13 +77,14 @@ void score_batch(const BatchEvaluator& evaluate, const std::vector<Team>& batch,
     }
 }
 
-void record_generation(GaResult& result, const std::vector<Individual>& population) {
+void record_generation(GaResult& result, const std::vector<Individual>& population, Clock::time_point start) {
     double sum = 0.0;
     for (const auto& individual : population) {
         sum += individual.fitness.average();
     }
     result.history.push_back({result.history.size(), population.size(), result.best.evaluations,
-        result.best.fitness.average(), sum / population.size()});
+        result.best.fitness.average(), sum / population.size(),
+        std::chrono::duration<double, std::milli>(Clock::now() - start).count()});
 }
 
 } // namespace
@@ -108,13 +112,15 @@ GaResult run_ga(const Dataset& data, const BatchEvaluator& evaluate, const GaOpt
     const auto initial_size = std::min(options.population, options.budget);
     batch.reserve(initial_size);
     population.reserve(initial_size);
+    auto start = Clock::now();
     for (std::size_t i = 0; i < initial_size; ++i) {
         batch.push_back(draw_team(builds, rng));
     }
     score_batch(evaluate, batch, population, result.best);
-    record_generation(result, population);
+    record_generation(result, population, start);
 
     while (result.history.size() <= options.generations && result.best.evaluations < options.budget) {
+        start = Clock::now();
         const auto begin = population.begin();
         const auto elites_end = begin + options.elites;
         std::partial_sort(begin, elites_end, population.end(), fitter);
@@ -141,7 +147,7 @@ GaResult run_ga(const Dataset& data, const BatchEvaluator& evaluate, const GaOpt
         }
         population.resize(options.elites);
         score_batch(evaluate, batch, population, result.best);
-        record_generation(result, population);
+        record_generation(result, population, start);
     }
     return result;
 }

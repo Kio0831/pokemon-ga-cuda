@@ -1,7 +1,11 @@
 #include "baselines.hpp"
 #include "ga.hpp"
+#ifdef POKEMON_ENABLE_CUDA
+#include "evaluator_cuda.hpp"
+#endif
 
 #include <charconv>
+#include <chrono>
 #include <iostream>
 #include <stdexcept>
 #include <string_view>
@@ -55,19 +59,64 @@ void show_result(std::string_view label, const pogo::SearchResult& result) {
     }
 }
 
+void show_ga(bool use_cuda, const pogo::Dataset& data, const pogo::Evaluator& evaluator,
+             const pogo::GaOptions& options) {
+    const auto start = std::chrono::steady_clock::now();
+    pogo::GaResult result;
+#ifdef POKEMON_ENABLE_CUDA
+    pogo::CudaTiming timing;
+    if (use_cuda) {
+        std::string reason;
+        if (!pogo::CudaEvaluator::available(reason)) {
+            throw std::runtime_error("CUDA no disponible: " + reason);
+        }
+        const pogo::BatchFitnessTable table(data, evaluator);
+        pogo::CudaEvaluator cuda(table);
+        result = pogo::run_ga(data, [&](const auto& batch) { return cuda.evaluate(batch); }, options);
+        timing = cuda.timing();
+    } else {
+        result = pogo::run_ga_cpu(data, evaluator, options);
+    }
+#else
+    if (use_cuda) {
+        throw std::runtime_error("Esta compilacion no incluye CUDA. Configura POKEMON_ENABLE_CUDA=ON.");
+    }
+    result = pogo::run_ga_cpu(data, evaluator, options);
+#endif
+    const auto total = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    show_result(use_cuda ? "Algoritmo genetico CUDA" : "Algoritmo genetico CPU", result.best);
+    std::cout << "Tiempo total del AG (ms): " << total << '\n';
+#ifdef POKEMON_ENABLE_CUDA
+    if (use_cuda) {
+        std::cout << "H2D tabla (ms): " << timing.static_h2d_ms
+                  << "\nH2D poblaciones (ms): " << timing.population_h2d_ms
+                  << "\nKernels (ms): " << timing.kernel_ms
+                  << "\nD2H resultados (ms): " << timing.results_d2h_ms
+                  << "\nEvaluacion en lotes (ms): " << timing.batch_total_ms
+                  << "\nLotes: " << timing.batches << '\n';
+    }
+#endif
+    std::cout << "generacion,poblacion,evaluaciones,mejor_fitness_acumulado,fitness_medio,tiempo_ms\n";
+    for (const auto& row : result.history) {
+        std::cout << row.generation << ',' << row.population << ',' << row.evaluations
+                  << ',' << row.best_fitness << ',' << row.mean_fitness << ',' << row.elapsed_ms << '\n';
+    }
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
     const std::string_view option = argc > 1 ? argv[1] : "";
     const bool exhaustive = option == "--exhaustive";
     const bool baselines = option == "--baselines";
-    const bool ga = option == "--ga";
+    const bool use_cuda = option == "--ga-cuda";
+    const bool ga = option == "--ga" || use_cuda;
     const bool takes_budget = baselines || ga;
     const int directory_index = takes_budget ? 4 : (exhaustive ? 2 : 1);
     if ((!ga && argc > directory_index + 1) || (takes_budget && argc < 4) ||
         (!exhaustive && !takes_budget && option.substr(0, 2) == "--")) {
         std::cerr << "Uso: pokemon_ga [--exhaustive | --baselines PRESUPUESTO SEMILLA | "
-                     "--ga PRESUPUESTO SEMILLA] [directorio-de-datos] [opciones-AG]\n";
+                     "(--ga | --ga-cuda) PRESUPUESTO SEMILLA] [directorio-de-datos] [opciones-AG]\n";
         return 2;
     }
 
@@ -93,13 +142,7 @@ int main(int argc, char* argv[]) {
                 show_result("Enumeracion exhaustiva", pogo::exhaustive(data, evaluator));
             } else if (ga) {
                 std::cout << "Semilla: " << seed << ", presupuesto: " << budget << '\n';
-                const auto result = pogo::run_ga_cpu(data, evaluator, ga_options);
-                show_result("Algoritmo genetico CPU", result.best);
-                std::cout << "generacion,poblacion,evaluaciones,mejor_fitness_acumulado,fitness_medio\n";
-                for (const auto& row : result.history) {
-                    std::cout << row.generation << ',' << row.population << ',' << row.evaluations
-                              << ',' << row.best_fitness << ',' << row.mean_fitness << '\n';
-                }
+                show_ga(use_cuda, data, evaluator, ga_options);
             } else {
                 std::cout << "Semilla: " << seed << ", presupuesto por metodo: " << budget << '\n';
                 show_result("Busqueda aleatoria",
