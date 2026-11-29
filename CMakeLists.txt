@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.20)
+project(pokemon_ga_cuda LANGUAGES CXX)
+
+add_library(pokemon_data src/dataset.cpp src/evaluator_cpu.cpp src/exhaustive.cpp)
+target_include_directories(pokemon_data PUBLIC include)
+target_compile_features(pokemon_data PUBLIC cxx_std_17)
+set_target_properties(pokemon_data PROPERTIES CXX_EXTENSIONS OFF)
+
+add_executable(pokemon_ga src/main.cpp)
+target_link_libraries(pokemon_ga PRIVATE pokemon_data)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(team_tests tests/team_tests.cpp)
+    target_link_libraries(team_tests PRIVATE pokemon_data)
+    add_test(NAME team_validation COMMAND team_tests "${CMAKE_CURRENT_SOURCE_DIR}/data/processed")
+    add_executable(evaluator_tests tests/evaluator_tests.cpp)
+    target_link_libraries(evaluator_tests PRIVATE pokemon_data)
+    add_test(NAME evaluator_and_exhaustive COMMAND evaluator_tests "${CMAKE_CURRENT_SOURCE_DIR}/data/processed")
+endif()

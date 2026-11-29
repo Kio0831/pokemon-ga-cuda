@@ -1,0 +1,54 @@
+# Optimización evolutiva de equipos PvP de Pokémon GO con CPU y CUDA
+
+ICC390 · Cómputo Evolutivo
+
+**Integrantes:** Clio Hiromi Parra Alvarado y Johana Guardado.
+
+## Catálogo pequeño de Liga Super
+
+El catálogo produce dos configuraciones de hasta 1,500 PC para cada una de ocho especies: Lanturn, Azumarill, Skarmory, Umbreon, Medicham, Altaria, Whiscash y Trevenant. El espacio contiene 2,688 equipos ordenados de tres especies distintas. Por especie se usa una combinación de IV y nivel de referencia de PvPoke y otra con IV 15/15/15 al mayor medio nivel legal. Las configuraciones se eligieron para verificar el flujo de datos. Por ahora se usan formas estándar, niveles del 1 al 50 y los repertorios de la instantánea, excluyendo los movimientos marcados como exclusivos (eliteMoves).
+
+Desde la raíz del repositorio, con Python 3.10 o posterior:
+
+```powershell
+python -B scripts/preprocess_go.py
+python -B -m unittest discover -s tests -v
+```
+
+Ambos comandos usan la biblioteca estándar de Python y los archivos locales. La instantánea de [PvPoke](https://github.com/pvpoke/pvpoke) está en `data/raw/pvpoke/`. Su manifiesto registra el commit, la fecha de descarga, las URLs y las huellas SHA-256. Se conserva la licencia MIT de PvPoke junto a sus archivos.
+
+Los CSV de `data/processed/` separan especies, movimientos, repertorios y builds. Las especies se identifican con el número de la Pokédex. Los IDs de movimientos se asignan por orden alfabético del identificador en el catálogo completo de la versión fijada. Los IDs son valores de referencia, por lo que la tabla piloto puede tener saltos. En cada build, `level_x2` guarda el doble del nivel para conservar medios niveles con un entero, y `-1` indica un segundo movimiento cargado ausente.
+
+Los scripts originales de PokéAPI y sus CSV en `data/` son el prototipo de datos de los juegos principales. El piloto GO se ejecuta con `scripts/preprocess_go.py`.
+
+## Carga y validación en C++
+
+Desde la raíz, usa una consola con el compilador C++17 y las herramientas de CMake y Ninja disponibles. En Windows puedes usar la consola de desarrollo x64 de Visual Studio.
+
+```powershell
+$env:VSLANG = '1033'
+cmake -S . -B build/cpu-evaluator -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TRY_COMPILE_CONFIGURATION=Release -DCMAKE_EXE_LINKER_FLAGS=/MANIFEST:NO
+cmake --build build/cpu-evaluator
+ctest --test-dir build/cpu-evaluator --output-on-failure
+& .\build\cpu-evaluator\pokemon_ga.exe .\data\processed
+```
+
+El ejecutable informa cuántas especies, builds y movimientos válidos cargó. El cargador verifica las referencias entre las tablas y el límite de PC reportado en cada build. El preprocesador calcula los PC a partir de los IV, el nivel y las estadísticas base.
+
+Cada equipo usa un arreglo fijo de tres genes enteros. Las posiciones 0, 1 y 2 corresponden a lead, cambio seguro y cierre. La reparación conserva la primera aparición de cada especie utilizable, reserva esas especies y sustituye los duplicados o IDs desconocidos con especies disponibles. Si la build no pertenece a su especie, asigna la primera build legal por ID. Por último, restaura el rol de cada posición.
+
+## Evaluador de referencia en CPU
+
+El catálogo incluye los multiplicadores por medio nivel y la efectividad de tipos extraída de la misma versión de PvPoke. En la tabla de tipos, un exponente de 1 multiplica el daño por 1.6 y uno de -2 por 0.390625. Para dos tipos defensores se suman los exponentes. El cálculo usa el ataque, defensa y salud efectivos de cada build y el tipo de los movimientos equipados. La fórmula aplica 1.2 si el movimiento coincide con un tipo del atacante y redondea el daño hacia abajo antes de sumar 1.
+
+Los tres rivales fijos se definen por los IDs de build (0, 4, 14), (2, 6, 8) y (10, 12, 5). Cada rival se prueba en el orden listado y con los extremos intercambiados. El candidato mantiene su orden. Cada alineación se combina con tres perfiles de escudos por posición (0, 0, 0), (1, 0, 0) y (1, 1, 0), iguales para ambos lados. Son 18 escenarios.
+
+El evaluador precalcula duelos entre builds. Cada duelo empieza con salud completa y energía cero. El movimiento rápido acumula energía. Cuando hay energía suficiente, se usa el cargado disponible con mayor daño sin escudo. Cada escudo reduce a un punto el daño de un cargado. El daño se aplica al acabar los turnos del movimiento. Los golpes que terminan en el mismo turno se resuelven simultáneamente. Un doble KO o llegar a 480 turnos produce un empate. El escenario reúne un duelo por posición y se gana con más victorias que derrotas. El fitness es (victorias + 0.5 × empates) / escenarios.
+
+Este modelo simplifica el combate real. El cambio seguro representa la segunda posición. No se simulan cambios tácticos, arrastre de salud o energía, prioridad entre cargados ni efectos secundarios de movimientos. Los rivales son casos fijos de prueba. El óptimo del conjunto pequeño puede saturarse y, por sí solo, no distingue la calidad de distintos métodos de búsqueda.
+
+```cmd
+cmake --build build/cpu-evaluator
+ctest --test-dir build/cpu-evaluator --output-on-failure
+build\cpu-evaluator\pokemon_ga.exe --exhaustive data\processed
+```
