@@ -1,4 +1,5 @@
 #include "baselines.hpp"
+#include "ga.hpp"
 
 #include <charconv>
 #include <iostream>
@@ -7,14 +8,39 @@
 
 namespace {
 
-template <class UInt>
-UInt parse_unsigned(std::string_view text) {
-    UInt value{};
+template <class Number>
+Number parse_number(std::string_view text) {
+    Number value{};
     const auto result = std::from_chars(text.data(), text.data() + text.size(), value);
     if (result.ec != std::errc{} || result.ptr != text.data() + text.size()) {
-        throw std::invalid_argument("El presupuesto y la semilla deben ser enteros sin signo");
+        throw std::invalid_argument("Valor numerico invalido: " + std::string(text));
     }
     return value;
+}
+
+void parse_ga_options(int argc, char* argv[], int first, pogo::GaOptions& options) {
+    for (int i = first; i < argc; i += 2) {
+        const std::string_view key = argv[i];
+        if (i + 1 >= argc) {
+            throw std::invalid_argument("Falta el valor de " + std::string(key));
+        }
+        const std::string_view value = argv[i + 1];
+        if (key == "--population") {
+            options.population = parse_number<std::size_t>(value);
+        } else if (key == "--tournament") {
+            options.tournament = parse_number<std::size_t>(value);
+        } else if (key == "--crossover") {
+            options.crossover = parse_number<double>(value);
+        } else if (key == "--mutation") {
+            options.mutation = parse_number<double>(value);
+        } else if (key == "--elites") {
+            options.elites = parse_number<std::size_t>(value);
+        } else if (key == "--generations") {
+            options.generations = parse_number<std::size_t>(value);
+        } else {
+            throw std::invalid_argument("Opcion desconocida: " + std::string(key));
+        }
+    }
 }
 
 void show_result(std::string_view label, const pogo::SearchResult& result) {
@@ -35,23 +61,45 @@ int main(int argc, char* argv[]) {
     const std::string_view option = argc > 1 ? argv[1] : "";
     const bool exhaustive = option == "--exhaustive";
     const bool baselines = option == "--baselines";
-    const int directory_index = baselines ? 4 : (exhaustive ? 2 : 1);
-    if (argc > directory_index + 1 || (baselines && argc < 4) ||
-        (!exhaustive && !baselines && option.substr(0, 2) == "--")) {
-        std::cerr << "Uso: pokemon_ga [--exhaustive | --baselines PRESUPUESTO SEMILLA] [directorio-de-datos]\n";
+    const bool ga = option == "--ga";
+    const bool takes_budget = baselines || ga;
+    const int directory_index = takes_budget ? 4 : (exhaustive ? 2 : 1);
+    if ((!ga && argc > directory_index + 1) || (takes_budget && argc < 4) ||
+        (!exhaustive && !takes_budget && option.substr(0, 2) == "--")) {
+        std::cerr << "Uso: pokemon_ga [--exhaustive | --baselines PRESUPUESTO SEMILLA | "
+                     "--ga PRESUPUESTO SEMILLA] [directorio-de-datos] [opciones-AG]\n";
         return 2;
     }
 
     try {
-        const auto budget = baselines ? parse_unsigned<std::size_t>(argv[2]) : 0;
-        const auto seed = baselines ? parse_unsigned<std::uint32_t>(argv[3]) : 0;
-        const auto data = pogo::Dataset::load(argc > directory_index ? argv[directory_index] : "data/processed");
+        const auto budget = takes_budget ? parse_number<std::size_t>(argv[2]) : 0;
+        const auto seed = takes_budget ? parse_number<std::uint32_t>(argv[3]) : 0;
+        int first_flag = directory_index;
+        std::filesystem::path directory = "data/processed";
+        if (argc > directory_index && (!ga || std::string_view(argv[directory_index]).substr(0, 2) != "--")) {
+            directory = argv[directory_index];
+            ++first_flag;
+        }
+        pogo::GaOptions ga_options{budget, seed};
+        if (ga) {
+            parse_ga_options(argc, argv, first_flag, ga_options);
+        }
+        const auto data = pogo::Dataset::load(directory);
         std::cout << data.species().size() << " especies, " << data.builds().size()
                   << " builds legales y " << data.moves().size() << " movimientos\n";
-        if (exhaustive || baselines) {
+        if (exhaustive || takes_budget) {
             const pogo::Evaluator evaluator(data, pogo::small_scenarios(data));
             if (exhaustive) {
                 show_result("Enumeracion exhaustiva", pogo::exhaustive(data, evaluator));
+            } else if (ga) {
+                std::cout << "Semilla: " << seed << ", presupuesto: " << budget << '\n';
+                const auto result = pogo::run_ga_cpu(data, evaluator, ga_options);
+                show_result("Algoritmo genetico CPU", result.best);
+                std::cout << "generacion,poblacion,evaluaciones,mejor_fitness_acumulado,fitness_medio\n";
+                for (const auto& row : result.history) {
+                    std::cout << row.generation << ',' << row.population << ',' << row.evaluations
+                              << ',' << row.best_fitness << ',' << row.mean_fitness << '\n';
+                }
             } else {
                 std::cout << "Semilla: " << seed << ", presupuesto por metodo: " << budget << '\n';
                 show_result("Busqueda aleatoria",

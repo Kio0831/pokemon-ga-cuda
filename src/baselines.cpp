@@ -1,4 +1,5 @@
 #include "baselines.hpp"
+#include "team_sampling.hpp"
 
 #include <random>
 #include <stdexcept>
@@ -43,21 +44,6 @@ bool contains_other_species(const Team& team, std::size_t position, int species_
     return false;
 }
 
-Team draw_team(const Builds& builds, std::mt19937& rng) {
-    // Draw uniformly over complete ordered teams by rejecting repeated species.
-    std::uniform_int_distribution<std::size_t> pick(0, builds.size() - 1);
-    Team team{};
-    do {
-        for (std::size_t pos = 0; pos < team.size(); ++pos) {
-            const auto& build = *builds[pick(rng)];
-            team[pos] = {build.species_id, build.id, static_cast<Role>(pos)};
-        }
-    } while (team[0].species_id == team[1].species_id ||
-             team[0].species_id == team[2].species_id ||
-             team[1].species_id == team[2].species_id);
-    return team;
-}
-
 void scan_position(const Candidate& current, std::size_t pos, const Builds& builds,
                    EvaluationBudget& budget, Candidate& best_neighbor) {
     Team proposal = current.team;
@@ -100,6 +86,21 @@ void improve_locally(Candidate current, const Builds& builds, EvaluationBudget& 
 }
 
 } // namespace
+
+Team draw_team(const std::vector<const Build*>& builds, std::mt19937& rng) {
+    // Draw uniformly over complete ordered teams by rejecting repeated species.
+    std::uniform_int_distribution<std::size_t> pick(0, builds.size() - 1);
+    Team team{};
+    do {
+        for (std::size_t pos = 0; pos < team.size(); ++pos) {
+            const auto& build = *builds[pick(rng)];
+            team[pos] = {build.species_id, build.id, static_cast<Role>(pos)};
+        }
+    } while (team[0].species_id == team[1].species_id ||
+             team[0].species_id == team[2].species_id ||
+             team[1].species_id == team[2].species_id);
+    return team;
+}
 
 SearchResult run_baseline(const Dataset& data, const Evaluator& evaluator, Baseline method,
                           std::size_t budget, std::uint32_t seed) {

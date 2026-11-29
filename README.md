@@ -68,3 +68,27 @@ El primer número es el presupuesto de evaluaciones por método y el segundo es 
 - **Voraz + búsqueda local 1-swap.** Ejecuta la misma pasada voraz. Luego busca la mejor sustitución entre las tres posiciones y repite mientras consiga mejorar. Cada cambio reemplaza una build o la especie con su build en una sola posición. Si se agotan las mejoras y queda presupuesto, reinicia desde otro equipo.
 
 La instancia pequeña sirve para comprobar legalidad, reproducibilidad y control de presupuesto. La comparación experimental se hará con varias semillas.
+
+## Algoritmo genético en CPU
+
+```cmd
+cmake --build build/cpu-evaluator
+ctest --test-dir build/cpu-evaluator --output-on-failure
+build\cpu-evaluator\pokemon_ga.exe --ga 100 42 data\processed --population 20 --generations 5
+build\cpu-evaluator\pokemon_ga.exe --baselines 100 42 data\processed
+```
+
+El AG usa una población inicial válida, selección por torneo y cruce uniforme por genes completos. Después del cruce se reparan duplicados y roles. Cada gen tiene una probabilidad de mutar y la mutación elige entre cambiar la especie con su build o cambiar la build de la especie actual. Si el tipo de mutación elegido carece de alternativas legales, el gen se conserva.
+
+El reemplazo es generacional. Los individuos élite se copian con su fitness previo y no consumen otra evaluación. La generación 0 corresponde a la población inicial. La ejecución termina al alcanzar el presupuesto de evaluaciones o el límite de generaciones posteriores a la inicial. Si se acaba el presupuesto en mitad de una generación, solo se evalúan los hijos que caben y el historial registra el tamaño real. El historial de la consola incluye generación, población, evaluaciones acumuladas, mejor fitness acumulado y fitness medio de la población.
+
+| Opción | Valor inicial |
+|---|---:|
+| `--population` | 1,000 |
+| `--tournament` | 3 |
+| `--crossover` | 0.80 |
+| `--mutation` | 0.05 |
+| `--elites` | 2 |
+| `--generations` | 100 |
+
+El presupuesto y la semilla son argumentos requeridos de `--ga`. Para una comparación a presupuesto idéntico, comprueba el contador final y usa un límite de generaciones suficiente para consumirlo.
