@@ -1,0 +1,33 @@
+{
+  "date": "2026-11-29",
+  "instance": "large",
+  "exhaustive_evaluations": null,
+  "optimum_fitness": null,
+  "gpu_evaluated": false,
+  "parameters": {
+    "cuda": null,
+    "populations": [
+      20
+    ],
+    "budget": 100,
+    "runs": 30,
+    "seed_start": 101,
+    "tournament": 3,
+    "crossover": 0.8,
+    "mutation": 0.05,
+    "elites": 2
+  },
+  "data_sha256": {
+    "builds.csv": "d9f34c75302dca3630bb77c5046f894473bd9d6d7edab373c21f8198cb07fdcf",
+    "learnsets.csv": "972fb03e866d74510a8aa4df610575760d95ec50074e060807c950328428c327",
+    "level_cpm.csv": "467667f9559f4839fa8900619b68c757b95e362cc97cf7ad83e8aacd1a53eb02",
+    "moves.csv": "cb902b0107027a56c109011b52e19aaff6655bb21d48adcbaeab50fef76a891f",
+    "scenarios.csv": "6fd77de586ad0f05086fb07754774be7a809950dea6aba8b76c016e506bcd16a",
+    "species.csv": "698bc89e535d6573071e4fd466bf9517630fed6f81dfdab355c9a826153cebec",
+    "type_effectiveness.csv": "5902910d9dca0c26cfe82809cbf3793892e61ff53b81aac9a39e45ec08dbaff3"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "AMD64 Family 23 Model 160 Stepping 0, AuthenticAMD",
+  "cpu_executable_sha256": "9a19b45caa00eb7e22a03fbbfdc361efc34fbf0ed24c65e3e454f7f796c2b110",
+  "cuda_executable_sha256": null
+}

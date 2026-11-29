@@ -155,3 +155,15 @@ Con 30 semillas y 200,000 evaluaciones por corrida, voraz y voraz + 1-swap logra
 Con 100,000 individuos, la mitad del presupuesto se usa en la población inicial y solo queda para una generación completa de descendientes y dos evaluaciones adicionales. Las diferencias entre tamaños de población se interpretan con ese presupuesto común.
 
 Los 210 registros de corridas, los historiales y sus resúmenes están en `results/cpu_large/`. Esta medición incluye resultados CPU. La equivalencia en dispositivo, las mediciones CUDA y el speedup siguen pendientes de una GPU compatible.
+
+### Prueba exploratoria con 100 evaluaciones
+
+Se usó la misma instancia grande y los mismos 48 escenarios. Se fijaron 100 evaluaciones por método, una población genética de 20 y 30 semillas nuevas (101 a 130). Este presupuesto se eligió después de la prueba de funcionamiento con la semilla 42.
+
+El fitness mediano fue 0.6250 para el AG, 0.5521 para el azar y 0.4063 para ambos métodos voraces. El AG superó al azar en 20 de 30 semillas, empató en 2 y perdió en 8. Frente a voraz + 1-swap ganó 26 de 30 y perdió 4, con una diferencia mediana apareada de 0.2083.
+
+Este presupuesto permite completar cinco generaciones después de la inicial del AG. En el voraz alcanza para evaluar el equipo inicial y 99 candidatos del primer rol. Por eso su variante con búsqueda local tampoco llega a iniciar la fase de 1-swap. El resultado muestra una ventaja bajo este límite de evaluaciones para las implementaciones probadas. La prueba de 200,000 evaluaciones sigue siendo la comparación con una búsqueda local que sí se ejecuta.
+
+```cmd
+.venv\Scripts\python.exe -B scripts\run_experiments.py --cpu build\cpu-evaluator\pokemon_ga.exe --data data\processed_large --output results\cpu_large_budget100 --runs 30 --seed-start 101 --budget 100 --populations 20
+```

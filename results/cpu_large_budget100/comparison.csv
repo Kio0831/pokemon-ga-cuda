@@ -1,0 +1,2 @@
+method,population,runs,strict_wins,ties,losses,paired_median_difference
+ga_cpu,20,30,26,0,4,0.20833333333333337
