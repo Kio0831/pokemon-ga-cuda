@@ -179,3 +179,18 @@ Este presupuesto permite completar cinco generaciones después de la inicial del
 ```cmd
 .venv\Scripts\python.exe -B scripts\run_experiments.py --cpu build\cpu-evaluator\pokemon_ga.exe --data data\processed_large --output results\cpu_large_budget100 --runs 30 --seed-start 101 --budget 100 --populations 20
 ```
+
+### Rendimiento CPU–CUDA en Colab con Tesla T4
+
+Se ejecutaron 330 corridas en la instancia de 400 especies, con 200,000 evaluaciones por corrida y 30 semillas por configuración. El ejecutable de Colab fue el mismo para ambas variantes del genético. La comprobación de los CSV confirmó el mismo mejor equipo, victorias, empates, derrotas y trayectoria de fitness en 120 pares de corridas y 67,980 pares de generaciones.
+
+| Población | Mediana del tiempo CPU (ms) | Mediana del tiempo CUDA (ms) | Mediana del speedup por semilla |
+|---:|---:|---:|---:|
+| 100 | 1,048.05 | 660.20 | 1.59× |
+| 1,000 | 1,141.69 | 615.33 | 1.91× |
+| 10,000 | 1,790.26 | 703.03 | 2.53× |
+| 100,000 | 2,057.05 | 659.88 | 3.10× |
+
+El speedup se calcula por corrida como tiempo total CPU dividido entre tiempo total CUDA, y luego se toma la mediana de esos cocientes. El tiempo total CUDA incluye preparación y transferencia de la tabla, la búsqueda en CPU y la evaluación en GPU. La precomputación común de duelos precede a ambos cronómetros. CUDA fue más rápido en los 120 pares. La población de 100,000 obtuvo la mayor aceleración, con fitness mediano de 0.8958. La población de 10,000 alcanzó fitness mediano de 1.0 con una aceleración mediana de 2.53×.
+
+Los archivos en [`results/colab_t4/`](results/colab_t4/) conservan los contenidos exactos del ZIP exportado por Colab. `runs.csv` incluye tiempos de kernels y transferencias. `generations.csv` incluye el tiempo por generación. El manifiesto registra la configuración y las huellas de los datos y del ejecutable.
