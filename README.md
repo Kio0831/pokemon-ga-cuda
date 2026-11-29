@@ -109,3 +109,18 @@ build\cuda\pokemon_ga.exe --ga-cuda 100 42 data\processed --population 20 --gene
 La prueba `cuda_cpu_equivalence` exige igualdad exacta de victorias, empates y derrotas para los 2,688 equipos y verifica que el mejor equipo y su historial coincidan en una corrida genética. Si no hay un dispositivo CUDA, CTest señala esa prueba como omitida. La prueba `batch_table_cpu` comprueba por separado que el formato utilizado por el kernel equivale al evaluador de referencia para todos los equipos.
 
 La salida separa el tiempo de transferencia inicial, las transferencias de población y resultados, el tiempo de kernels, el tiempo acumulado del evaluador y el tiempo total del AG. El historial incluye el tiempo de cada generación. La construcción del evaluador CPU de referencia y su tabla de duelos precede al cronómetro del AG. En CUDA, ese cronómetro sí incluye compactar y transferir la tabla que usará la GPU.
+
+## Experimentos reproducibles
+
+El guion requiere Python 3.11 o posterior. Para el piloto usa la instancia pequeña, 30 semillas consecutivas (1 a 30), poblaciones de 100, 1,000, 10,000 y 100,000, y exactamente 200,000 evaluaciones de equipo en cada corrida. Las líneas base se ejecutan una vez por semilla porque no usan el tamaño de población. El AG emplea un límite de generaciones suficiente para gastar el mismo presupuesto con elitismo.
+
+La comparación de calidad usa diferencias apareadas por semilla entre el AG y voraz + 1-swap. Se considerará que una configuración supera a la línea base en el piloto si la mediana de esas diferencias es estrictamente positiva. Los empates se cuentan aparte. La tasa de éxito indica la fracción de corridas que alcanzó el óptimo de la enumeración.
+
+```cmd
+cmake --build build/cpu-evaluator
+.venv\Scripts\python.exe -B scripts\run_experiments.py --cpu build\cpu-evaluator\pokemon_ga.exe --output results\cpu_pilot
+```
+
+El guion genera `runs.csv`, `generations.csv`, `summary.csv`, `comparison.csv` y un manifiesto. Para incluir aceleración, ejecuta la comparación CPU–CUDA en la misma máquina NVIDIA y añade `--cuda build\cuda\pokemon_ga.exe` con un directorio de salida diferente. El guion exige que CTest haya ejecutado y aprobado la prueba de equivalencia en esa máquina. Los CSV de solo CPU dejan vacías las columnas de GPU y speedup.
+
+La instancia de ocho especies comprueba el protocolo. Como permite alcanzar fitness 1 con facilidad, para una comparación de calidad más exigente se necesita una instancia mayor y escenarios adicionales fijados antes de medir.

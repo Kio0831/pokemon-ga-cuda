@@ -59,6 +59,15 @@ void show_result(std::string_view label, const pogo::SearchResult& result) {
     }
 }
 
+void show_baseline(std::string_view label, const pogo::Dataset& data, const pogo::Evaluator& evaluator,
+                   pogo::Baseline method, std::size_t budget, std::uint32_t seed) {
+    const auto start = std::chrono::steady_clock::now();
+    const auto result = pogo::run_baseline(data, evaluator, method, budget, seed);
+    const auto elapsed = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    show_result(label, result);
+    std::cout << "Tiempo total (ms): " << elapsed << '\n';
+}
+
 void show_ga(bool use_cuda, const pogo::Dataset& data, const pogo::Evaluator& evaluator,
              const pogo::GaOptions& options) {
     const auto start = std::chrono::steady_clock::now();
@@ -145,12 +154,9 @@ int main(int argc, char* argv[]) {
                 show_ga(use_cuda, data, evaluator, ga_options);
             } else {
                 std::cout << "Semilla: " << seed << ", presupuesto por metodo: " << budget << '\n';
-                show_result("Busqueda aleatoria",
-                    pogo::run_baseline(data, evaluator, pogo::Baseline::random, budget, seed));
-                show_result("Voraz",
-                    pogo::run_baseline(data, evaluator, pogo::Baseline::greedy, budget, seed));
-                show_result("Voraz + busqueda local 1-swap",
-                    pogo::run_baseline(data, evaluator, pogo::Baseline::greedy_local, budget, seed));
+                show_baseline("Busqueda aleatoria", data, evaluator, pogo::Baseline::random, budget, seed);
+                show_baseline("Voraz", data, evaluator, pogo::Baseline::greedy, budget, seed);
+                show_baseline("Voraz + busqueda local 1-swap", data, evaluator, pogo::Baseline::greedy_local, budget, seed);
             }
         }
     } catch (const std::exception& error) {
