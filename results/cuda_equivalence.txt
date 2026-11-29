@@ -1,0 +1,14 @@
+Equivalencia CPU–CUDA en Google Colab
+Fecha: 2026-11-29
+Versión del código: e1d7e64942d8ef4992a5961036f0da5d17382d59
+GPU: NVIDIA Tesla T4, arquitectura 7.5
+Controlador: 580.82.07
+Compilador: NVCC 13.0.88
+Prueba: ctest --test-dir build/colab -R ^cuda_cpu_equivalence$ --output-on-failure -V
+
+Salida de CTest compartida por Clio:
+7: 2688 equipos y una corrida del AG coincidieron en CPU y CUDA
+1/1 Test #7: cuda_cpu_equivalence .............   Passed    0.45 sec
+100% tests passed, 0 tests failed out of 1
+
+El tiempo anterior corresponde a la prueba de equivalencia. Las mediciones de rendimiento se registran en los experimentos apareados.

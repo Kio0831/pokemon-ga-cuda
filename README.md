@@ -110,6 +110,18 @@ La prueba `cuda_cpu_equivalence` exige igualdad exacta de victorias, empates y d
 
 La salida separa el tiempo de transferencia inicial, las transferencias de población y resultados, el tiempo de kernels, el tiempo acumulado del evaluador y el tiempo total del AG. El historial incluye el tiempo de cada generación. La construcción del evaluador CPU de referencia y su tabla de duelos precede al cronómetro del AG. En CUDA, ese cronómetro sí incluye compactar y transferir la tabla que usará la GPU.
 
+### Equivalencia verificada en Google Colab
+
+La prueba de equipo se ejecutó en Google Colab con una NVIDIA Tesla T4 y NVCC 13.0.88. CTest confirmó la coincidencia exacta de los 2,688 equipos pequeños y del resultado e historial de una corrida genética. El registro está en [`results/cuda_equivalence.txt`](results/cuda_equivalence.txt).
+
+Para medir CPU y GPU de forma apareada en el mismo entorno Colab, ejecuta este comando desde la raíz del proyecto después de compilar y pasar CTest:
+
+```bash
+python -B scripts/run_experiments.py --cpu build/colab/pokemon_ga --cuda build/colab/pokemon_ga --data data/processed_large --output /content/resultados_cpu_cuda
+```
+
+El mismo ejecutable ofrece ambas versiones. El guion vuelve a exigir la prueba de equivalencia y comprueba que los resultados coincidan en todas las corridas apareadas antes de guardar los CSV.
+
 ## Experimentos reproducibles
 
 El guion requiere Python 3.11 o posterior. Para el piloto usa la instancia pequeña, 30 semillas consecutivas (1 a 30), poblaciones de 100, 1,000, 10,000 y 100,000, y exactamente 200,000 evaluaciones de equipo en cada corrida. Las líneas base se ejecutan una vez por semilla porque no usan el tamaño de población. El AG emplea un límite de generaciones suficiente para gastar el mismo presupuesto con elitismo.
@@ -129,7 +141,7 @@ La instancia de ocho especies comprueba el protocolo. Como permite alcanzar fitn
 
 Las 210 corridas del piloto alcanzaron el óptimo de 1.0. En cada tamaño de población hubo 30 empates del AG con voraz + 1-swap y ninguna mejora estricta. Por el criterio del protocolo, el piloto no respalda la hipótesis de superioridad del AG. El presupuesto y el tamaño pequeño permiten llegar al techo de esta instancia, así que el resultado no se generaliza a una instancia mayor.
 
-Los archivos del piloto se guardan en `results/cpu_pilot/`. `summary.csv` reúne los resultados por método, `comparison.csv` contiene las comparaciones apareadas, y `runs.csv` y `generations.csv` conservan la evidencia de cada corrida. El piloto registra tiempos CPU. Los tiempos CUDA y la aceleración siguen pendientes de una prueba de equivalencia ejecutada en una GPU compatible.
+Los archivos del piloto se guardan en `results/cpu_pilot/`. `summary.csv` reúne los resultados por método, `comparison.csv` contiene las comparaciones apareadas, y `runs.csv` y `generations.csv` conservan la evidencia de cada corrida. El piloto registra tiempos CPU. Para medir CUDA y la aceleración se necesitan corridas apareadas en el mismo equipo con GPU.
 
 ## Instancia grande de la propuesta ICC390
 
@@ -154,7 +166,7 @@ Con 30 semillas y 200,000 evaluaciones por corrida, voraz y voraz + 1-swap logra
 
 Con 100,000 individuos, la mitad del presupuesto se usa en la población inicial y solo queda para una generación completa de descendientes y dos evaluaciones adicionales. Las diferencias entre tamaños de población se interpretan con ese presupuesto común.
 
-Los 210 registros de corridas, los historiales y sus resúmenes están en `results/cpu_large/`. Esta medición incluye resultados CPU. La equivalencia en dispositivo, las mediciones CUDA y el speedup siguen pendientes de una GPU compatible.
+Los 210 registros de corridas, los historiales y sus resúmenes están en `results/cpu_large/`. Esta medición incluye resultados CPU. La equivalencia se verificó por separado en Colab. Los tiempos CUDA y el speedup se obtienen en corridas apareadas.
 
 ### Prueba exploratoria con 100 evaluaciones
 
