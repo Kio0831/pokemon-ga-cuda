@@ -1,0 +1,8 @@
+method,population,runs,fitness_median,fitness_best,fitness_worst,optimum_rate,evaluations_per_run,total_ms_median,speedup_median
+random,,30,1.0,1.0,1.0,1.0,200000,360.572,
+greedy,,30,1.0,1.0,1.0,1.0,200000,284.2045,
+greedy_local,,30,1.0,1.0,1.0,1.0,200000,272.9205,
+ga_cpu,100,30,1.0,1.0,1.0,1.0,200000,263.4595,
+ga_cpu,1000,30,1.0,1.0,1.0,1.0,200000,271.9015,
+ga_cpu,10000,30,1.0,1.0,1.0,1.0,200000,317.877,
+ga_cpu,100000,30,1.0,1.0,1.0,1.0,200000,434.76,

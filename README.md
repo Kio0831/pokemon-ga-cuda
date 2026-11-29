@@ -124,3 +124,9 @@ cmake --build build/cpu-evaluator
 El guion genera `runs.csv`, `generations.csv`, `summary.csv`, `comparison.csv` y un manifiesto. Para incluir aceleración, ejecuta la comparación CPU–CUDA en la misma máquina NVIDIA y añade `--cuda build\cuda\pokemon_ga.exe` con un directorio de salida diferente. El guion exige que CTest haya ejecutado y aprobado la prueba de equivalencia en esa máquina. Los CSV de solo CPU dejan vacías las columnas de GPU y speedup.
 
 La instancia de ocho especies comprueba el protocolo. Como permite alcanzar fitness 1 con facilidad, para una comparación de calidad más exigente se necesita una instancia mayor y escenarios adicionales fijados antes de medir.
+
+### Resultado del piloto CPU
+
+Las 210 corridas del piloto alcanzaron el óptimo de 1.0. En cada tamaño de población hubo 30 empates del AG con voraz + 1-swap y ninguna mejora estricta. Por el criterio del protocolo, el piloto no respalda la hipótesis de superioridad del AG. El presupuesto y el tamaño pequeño permiten llegar al techo de esta instancia, así que el resultado no se generaliza a una instancia mayor.
+
+Los archivos del piloto se guardan en `results/cpu_pilot/`. `summary.csv` reúne los resultados por método, `comparison.csv` contiene las comparaciones apareadas, y `runs.csv` y `generations.csv` conservan la evidencia de cada corrida. El piloto registra tiempos CPU. Los tiempos CUDA y la aceleración siguen pendientes de una prueba de equivalencia ejecutada en una GPU compatible.

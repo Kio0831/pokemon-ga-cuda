@@ -1,0 +1,35 @@
+{
+  "date": "2026-11-29",
+  "instance": "small",
+  "exhaustive_evaluations": 2688,
+  "optimum_fitness": 1.0,
+  "gpu_evaluated": false,
+  "parameters": {
+    "cuda": null,
+    "populations": [
+      100,
+      1000,
+      10000,
+      100000
+    ],
+    "budget": 200000,
+    "runs": 30,
+    "seed_start": 1,
+    "tournament": 3,
+    "crossover": 0.8,
+    "mutation": 0.05,
+    "elites": 2
+  },
+  "data_sha256": {
+    "builds.csv": "aa9830d965e690c050309ba4cc55c37ef6e08de48dec90a4bffa0472727e2dc4",
+    "learnsets.csv": "7456b87bc4d2faff9746cb51764551131ad6424693dfa9ee4af7cf3fda5fb1e8",
+    "level_cpm.csv": "467667f9559f4839fa8900619b68c757b95e362cc97cf7ad83e8aacd1a53eb02",
+    "moves.csv": "e75d6c10bdff19e74011b79394dfac6fd7542b8e8dbee502c2961a5281cf4dbc",
+    "species.csv": "ab7e6f81cad1dcb90f6faf65455ed83b39ef49adfdf4bb4247d3dba5fd55dce7",
+    "type_effectiveness.csv": "5902910d9dca0c26cfe82809cbf3793892e61ff53b81aac9a39e45ec08dbaff3"
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "AMD64 Family 23 Model 160 Stepping 0, AuthenticAMD",
+  "cpu_executable_sha256": "7ddefab5aaaa4d138d194d1a427ba1225da39c6c3417e527eddcda3cc8bcd821",
+  "cuda_executable_sha256": null
+}
