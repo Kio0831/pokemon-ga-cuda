@@ -147,3 +147,11 @@ La selección incluye primero a las 24 especies de los rivales fijos y completa 
 El archivo `data/processed_large/scenarios.csv` fija ocho equipos rivales, dos órdenes por rival y tres perfiles de escudos, para un total de 48 escenarios. Cada build candidata precalcula duelos solo contra las 24 builds rivales que aparecen en esos escenarios. La instancia pequeña conserva sus 18 escenarios y sirve de referencia exhaustiva.
 
 Para aplicar el mismo protocolo experimental al catálogo grande, pasa `--data data\processed_large --output results\cpu_large` al guion de experimentos. En esa instancia el guion omite la enumeración exhaustiva y deja vacía la tasa de éxito respecto a un óptimo desconocido.
+
+### Resultado CPU de la instancia grande
+
+Con 30 semillas y 200,000 evaluaciones por corrida, voraz y voraz + 1-swap lograron 1.0 en sus 30 corridas. Eso alcanza el máximo posible del fitness para estos 48 escenarios. El AG empató con voraz + 1-swap en 19, 25, 30 y 0 semillas con poblaciones de 100, 1,000, 10,000 y 100,000, respectivamente. En ninguna semilla lo superó. La hipótesis de superioridad del AG queda refutada para esta instancia y este protocolo.
+
+Con 100,000 individuos, la mitad del presupuesto se usa en la población inicial y solo queda para una generación completa de descendientes y dos evaluaciones adicionales. Las diferencias entre tamaños de población se interpretan con ese presupuesto común.
+
+Los 210 registros de corridas, los historiales y sus resúmenes están en `results/cpu_large/`. Esta medición incluye resultados CPU. La equivalencia en dispositivo, las mediciones CUDA y el speedup siguen pendientes de una GPU compatible.
