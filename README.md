@@ -52,3 +52,19 @@ cmake --build build/cpu-evaluator
 ctest --test-dir build/cpu-evaluator --output-on-failure
 build\cpu-evaluator\pokemon_ga.exe --exhaustive data\processed
 ```
+
+## Comparar las líneas base
+
+```cmd
+cmake --build build/cpu-evaluator
+ctest --test-dir build/cpu-evaluator --output-on-failure
+build\cpu-evaluator\pokemon_ga.exe --baselines 40 42 data\processed
+```
+
+El primer número es el presupuesto de evaluaciones por método y el segundo es la semilla. Una evaluación puntúa un equipo completo en los mismos 18 escenarios. Si el método vuelve a proponer un equipo, la evaluación cuenta otra vez. Los tres métodos agotan el mismo presupuesto y conservan el mejor equipo observado. Una puntuación igual conserva el primero que se encontró.
+
+- **Aleatoria.** Muestrea equipos ordenados válidos y sustituye la propuesta completa en cada evaluación.
+- **Voraz.** Parte de un equipo válido de la misma secuencia aleatoria inicial. Recorre las tres posiciones y fija, en cada una, la mejor sustitución encontrada con los otros dos genes fijos. Tras una pasada, reinicia desde otro equipo si quedan evaluaciones.
+- **Voraz + búsqueda local 1-swap.** Ejecuta la misma pasada voraz. Luego busca la mejor sustitución entre las tres posiciones y repite mientras consiga mejorar. Cada cambio reemplaza una build o la especie con su build en una sola posición. Si se agotan las mejoras y queda presupuesto, reinicia desde otro equipo.
+
+La instancia pequeña sirve para comprobar legalidad, reproducibilidad y control de presupuesto. La comparación experimental se hará con varias semillas.
